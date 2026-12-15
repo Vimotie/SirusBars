@@ -1,0 +1,20 @@
+## Interface: 30300
+## Title: SirusBars
+## Title-ruRU: SirusBars — плашки, кулдауны, группа
+## Notes: Nameplates, resources and cooldown panels for Sirus (3.3.5a). Interactive layout editor.
+## Notes-ruRU: Плашки целей с интерактивным редактором, ресурсы, счётчик мобов, панели кулдаунов. Для Sirus.
+## Author: MomoTi
+## Version: 0.3.0
+## SavedVariables: SirusBarsDB, SirusPlaterDB
+## X-Sirus-Update: https://github.com/Vimotie/SirusBars/tree/main/SirusBars
+
+Style.lua
+UI.lua
+Core.lua
+Plates.lua
+Resources.lua
+Counter.lua
+Cooldowns.lua
+Group.lua
+Editor.lua
+Options.lua
