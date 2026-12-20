@@ -3,20 +3,32 @@ local S, UI, W = SP.Style, SP.UI, nil
 local win, pages, tabs = nil, {}, {}
 local uid = 0
 
-local function Changed() SP:ApplyAll() end
 
 ---------------------------------------------------------------- страница «Общее»
 local function PageGeneral(p)
 	local W = SP.Editor.W
 	local d = function() return SP.db end
-	UI.Text(p, "Плашки", 12, S.gold, 0, 0)
-	W.Check(p, "Включить плашки SirusBars", function() return d().enabled end, function(v) d().enabled = v end, 0, -18, 260)
-	UI.Text(p, "Счётчик «мобов на мне»", 12, S.gold, 0, -56)
-	W.Check(p, "Показывать счётчик", function() return d().counter.enabled end, function(v) d().counter.enabled = v end, 0, -74, 260)
-	W.Check(p, "Скрывать, когда 0", function() return d().counter.hideZero end, function(v) d().counter.hideZero = v end, 0, -98, 260)
-	W.Check(p, "Закрепить (снимите, чтобы перетащить)", function() return d().counter.locked end, function(v) d().counter.locked = v end, 0, -122, 300)
-	UI.Text(p, "Кнопка у миникарты", 12, S.gold, 0, -160)
-	W.Check(p, "Скрыть кнопку (настройки: /sbars)", function() return SP.global.minimap.hide end, function(v) SP.global.minimap.hide = v end, 0, -178, 320)
+	UI.Text(p, "Плашка ХП и маны", 12, S.gold, 0, 0)
+	W.Check(p, "Включить (прячет только старые ХП и ману, портрет остаётся)", function() return d().unit.player.on end, function(v) d().unit.player.on = v end, 0, -18, 340)
+	W.Slider(p, "Ширина", 120, 400, 5, function() return d().unit.player.width end, function(v) d().unit.player.width = v end, 0, -44)
+	W.Slider(p, "Высота ХП", 12, 40, 1, function() return d().unit.player.height end, function(v) d().unit.player.height = v end, 175, -44)
+	W.Slider(p, "Высота маны", 4, 16, 1, function() return d().unit.player.manaHeight end, function(v) d().unit.player.manaHeight = v end, 350, -44)
+	W.Cycle(p, "Текст ХП", { { "both", "число и %" }, { "percent", "проценты" }, { "value", "число" }, { "off", "нет" } },
+		function() return d().unit.player.text end, function(v) d().unit.player.text = v end, 0, -96, 165)
+	W.Check(p, "Цвет по классу", function() return d().unit.player.classColor end, function(v) d().unit.player.classColor = v end, 175, -96, 165)
+	W.Check(p, "Скрывать вне боя", function() return d().unit.player.hideOOC end, function(v) d().unit.player.hideOOC = v end, 350, -96, 200)
+	UI.Text(p, "Плашка использования способностей", 12, S.gold, 0, -134)
+	W.Check(p, "Включить (заменяет стандартную полосу каста)", function() return d().unit.cast.on end, function(v) d().unit.cast.on = v end, 0, -152, 340)
+	W.Slider(p, "Ширина", 120, 500, 5, function() return d().unit.cast.width end, function(v) d().unit.cast.width = v end, 0, -178)
+	W.Slider(p, "Высота", 10, 40, 1, function() return d().unit.cast.height end, function(v) d().unit.cast.height = v end, 175, -178)
+	W.Check(p, "Иконка", function() return d().unit.cast.icon end, function(v) d().unit.cast.icon = v end, 350, -184, 110)
+	W.Check(p, "Таймер", function() return d().unit.cast.timer end, function(v) d().unit.cast.timer = v end, 350, -208, 110)
+	W.Check(p, "Свободное перетаскивание плашек (только если нет HUD-менеджера)", function() return d().unit.free end, function(v) d().unit.free = v end, 0, -232, 460)
+	UI.Text(p, "Положение плашек меняется через HUD-менеджер. При выключении плашки возвращается стандартная.", 10, S.muted, 0, -258):SetWidth(560)
+	UI.Text(p, "Плашки целей", 12, S.gold, 0, -290)
+	W.Check(p, "Включить плашки SirusBars", function() return d().enabled end, function(v) d().enabled = v end, 0, -308, 300)
+	UI.Text(p, "Кнопка у миникарты", 12, S.gold, 0, -344)
+	W.Check(p, "Скрыть кнопку (настройки: /sbars)", function() return SP.global.minimap.hide end, function(v) SP.global.minimap.hide = v end, 0, -362, 320)
 end
 
 ---------------------------------------------------------------- страница «Профили»
@@ -81,192 +93,69 @@ local function PageProfiles(p)
 end
 
 
----------------------------------------------------------------- страница «Группа»
-local function PageGroup(p)
-	local W = SP.Editor.W
-	local g = function() return SP.db.grp end
-	UI.Text(p, "Отрицательные эффекты над тиммейтами", 12, S.gold, 0, 0)
-	UI.Text(p, "Иконки над групповыми фреймами; цвет рамки показывает тип эффекта.", 10, S.muted, 0, -18)
-	W.Check(p, "Показывать эффекты над тиммейтами", function() return g().debuffs.on end, function(v) g().debuffs.on = v end, 0, -36, 300)
-	W.Slider(p, "Размер иконки", 12, 40, 1, function() return g().debuffs.size end, function(v) g().debuffs.size = v end, 0, -64)
-	W.Slider(p, "Иконок максимум", 1, 8, 1, function() return g().debuffs.max end, function(v) g().debuffs.max = v end, 175, -64)
-	W.Cycle(p, "Где", { { "above", "над фреймом" }, { "below", "под фреймом" } },
-		function() return g().debuffs.pos end, function(v) g().debuffs.pos = v end, 350, -80, 190)
-	UI.Text(p, "Какие эффекты показывать (цвет = цвет рамки):", 11, S.text, 0, -122)
-	W.Check(p, "|cff3399ffМагия|r", function() return g().debuffs.Magic end, function(v) g().debuffs.Magic = v end, 0, -142, 120)
-	W.Check(p, "|cffb340e6Проклятия|r", function() return g().debuffs.Curse end, function(v) g().debuffs.Curse = v end, 125, -142, 130)
-	W.Check(p, "|cffa6731fБолезни|r", function() return g().debuffs.Disease end, function(v) g().debuffs.Disease = v end, 265, -142, 120)
-	W.Check(p, "|cff1acc33Яды|r", function() return g().debuffs.Poison end, function(v) g().debuffs.Poison = v end, 390, -142, 90)
-	W.Check(p, "|cffd92626Прочие|r", function() return g().debuffs.other end, function(v) g().debuffs.other = v end, 485, -142, 120)
-	W.Check(p, "Только то, что я могу снять (по классу)", function() return g().debuffs.mineOnly end, function(v) g().debuffs.mineOnly = v end, 0, -172, 400)
-	UI.Text(p, "Мобы на тиммейтах", 12, S.gold, 0, -214)
-	UI.Text(p, "Число мобов, смотрящих на каждого игрока группы, — в углу его фрейма (удобно танку).", 10, S.muted, 0, -232)
-	W.Check(p, "Показывать число мобов на тиммейтах", function() return g().mobs.on end, function(v) g().mobs.on = v end, 0, -250, 340)
-	UI.Text(p, "Привязка идёт к стандартным групповым фреймам: PartyMemberFrame, CompactPartyFrame, CompactRaidFrame.", 10, S.muted, 0, -290)
-end
-
----------------------------------------------------------------- страница «Кулдауны»
-local CATS = { { "E", "Основные" }, { "U", "Вспомогат." }, { "H", "Скрыт" } }
-local function PageCooldowns(p)
-	local W = SP.Editor.W
-	local c = function() return SP.db.cd end
-	W.Check(p, "Панель кулдаунов", function() return c().enabled end, function(v) c().enabled = v end, 0, 0, 170)
-	W.Check(p, "Подсветка готовности", function() return c().glow end, function(v) c().glow = v end, 200, 0, 190)
-	W.Check(p, "Серый на перезарядке", function() return c().grey end, function(v) c().grey = v end, 410, 0, 190)
-
-	local subs, sbtn = {}, {}
-	local names = { { "spells", "Заклинания" }, { "essential", "Основные" }, { "utility", "Вспомогательные" }, { "buffs", "Баффы" }, { "bars", "Полосы" } }
-	local function Show(key)
-		for k, f in pairs(subs) do if k == key then f:Show() else f:Hide() end end
-		for k, b in pairs(sbtn) do b:SetSelected(k == key) end
-		p.curSub = key
-		if key == "spells" and p.RefreshList then p.RefreshList() end
-		for _, fn in ipairs(subs[key].items) do fn() end
-	end
-	for i, v in ipairs(names) do
-		local f = CreateFrame("Frame", nil, p); f:SetPoint("TOPLEFT", 0, -72); f:SetSize(640, 400); f.items = {}; f:Hide()
-		subs[v[1]] = f
-		local b = UI.Button(p, v[2], 122, 22); b:SetPoint("TOPLEFT", (i - 1) * 126, -38)
-		b:SetScript("OnClick", function() Show(v[1]) end)
-		sbtn[v[1]] = b
-	end
-
-	-- блоки значков: общие настройки
-	local function IconBlock(key, title, hint)
-		local f = subs[key]
-		UI.Text(f, title, 12, S.gold, 0, 0)
-		UI.Text(f, hint, 10, S.muted, 0, -18)
-		W.Check(f, "Показывать блок", function() return c()[key].on end, function(v) c()[key].on = v end, 0, -36, 200)
-		W.Check(f, "Закрепить (снимите, чтобы перетащить)", function() return c()[key].locked end, function(v) c()[key].locked = v end, 220, -36, 330)
-		W.Slider(f, "Размер иконки", 20, 70, 1, function() return c()[key].size end, function(v) c()[key].size = v end, 0, -66)
-		W.Slider(f, "В ряду", 1, 12, 1, function() return c()[key].perRow end, function(v) c()[key].perRow = v end, 175, -66)
-		W.Slider(f, "Промежуток", 0, 12, 1, function() return c()[key].gap end, function(v) c()[key].gap = v end, 350, -66)
-	end
-	IconBlock("essential", "Основные кулдауны", "Крупные иконки главных способностей. Состав задаётся на вкладке «Заклинания».")
-	IconBlock("utility", "Вспомогательные кулдауны", "Мельче: прерывания, защита, мобильность. Состав — на вкладке «Заклинания».")
-
-	-- баффы
-	local f = subs.buffs
-	UI.Text(f, "Отслеживаемые баффы", 12, S.gold, 0, 0)
-	UI.Text(f, "Иконки появляются, когда бафф активен.", 10, S.muted, 0, -18)
-	W.Check(f, "Показывать блок", function() return c().buffs.on end, function(v) c().buffs.on = v end, 0, -36, 200)
-	W.Check(f, "Закрепить (снимите, чтобы перетащить)", function() return c().buffs.locked end, function(v) c().buffs.locked = v end, 220, -36, 330)
-	W.Input(f, "Баффы: начните вводить и выбирайте из списка (Enter — применить)", function() return c().buffs.list end, function(v) c().buffs.list = v end, 0, -66, 560,
-		function(q) return SP.Suggestions("buffs", q, SP.CD.BookNames()) end)
-	W.Check(f, "Мои дебаффы на цели тоже", function() return c().buffs.target end, function(v) c().buffs.target = v end, 0, -112, 260)
-	W.Slider(f, "Размер иконки", 20, 70, 1, function() return c().buffs.size end, function(v) c().buffs.size = v end, 0, -140)
-	W.Slider(f, "В ряду", 1, 12, 1, function() return c().buffs.perRow end, function(v) c().buffs.perRow = v end, 175, -140)
-
-	-- полосы
-	f = subs.bars
-	UI.Text(f, "Полосы баффов", 12, S.gold, 0, 0)
-	UI.Text(f, "Полоса с названием и оставшимся временем для каждого активного баффа из списка.", 10, S.muted, 0, -18)
-	W.Check(f, "Показывать блок", function() return c().bars.on end, function(v) c().bars.on = v end, 0, -36, 200)
-	W.Check(f, "Закрепить (снимите, чтобы перетащить)", function() return c().bars.locked end, function(v) c().bars.locked = v end, 220, -36, 330)
-	W.Input(f, "Баффы: начните вводить и выбирайте из списка (Enter — применить)", function() return c().bars.list end, function(v) c().bars.list = v end, 0, -66, 560,
-		function(q) return SP.Suggestions("buffs", q, SP.CD.BookNames()) end)
-	W.Slider(f, "Ширина", 100, 400, 5, function() return c().bars.w end, function(v) c().bars.w = v end, 0, -112)
-	W.Slider(f, "Высота", 12, 40, 1, function() return c().bars.h end, function(v) c().bars.h = v end, 175, -112)
-
-	-- заклинания: список с категориями
-	f = subs.spells
-	UI.Text(f, "Какие способности показывать", 12, S.gold, 0, 0)
-	W.Check(f, "Находить автоматически (то, что реально уходило на перезарядку)", function() return c().auto end, function(v) c().auto = v end, 0, -18, 440)
-	local b = UI.Button(f, "Добавить всю книгу", 150, 22); b:SetPoint("TOPLEFT", 450, -20)
-	b:SetScript("OnClick", function() local n = SP.CD.ScanBook(true); print("|cffffd100SirusBars|r: добавлено заклинаний: " .. n); SP:ApplyAll(); p.RefreshList() end)
-	local e = CreateFrame("EditBox", "SirusBarsCDAdd", f, "InputBoxTemplate")
-	e:SetPoint("TOPLEFT", 6, -62); e:SetSize(250, 20); e:SetAutoFocus(false); e:SetMaxLetters(60); e:SetFont(S.font, 11)
-	UI.Text(f, "Начните вводить название — появится список способностей из вашей книги:", 10, S.muted, 0, -46)
-	UI.Suggest(e, function(q) return SP.CD.SearchBook(q) end, function(item)
-		SP.CD.AddSpell(item.id, "E"); e:SetText(""); SP:ApplyAll(); p.RefreshList()
-	end)
-	b = UI.Button(f, "Добавить", 90, 22); b:SetPoint("TOPLEFT", 266, -60)
-	b:SetScript("OnClick", function()
-		local ok, res = SP.CD.AddByText(e:GetText())
-		if ok then e:SetText(""); SP:ApplyAll(); p.RefreshList() else print("|cffffd100SirusBars|r: " .. res) end
-	end)
-	local sf = CreateFrame("ScrollFrame", "SirusBarsCDScroll", f, "UIPanelScrollFrameTemplate")
-	sf:SetPoint("TOPLEFT", 0, -92); sf:SetSize(590, 280)
-	local content = CreateFrame("Frame", nil, sf); content:SetSize(580, 10); sf:SetScrollChild(content)
-	local rows = {}
-	function p.RefreshList()
-		local cdb = SP.db.cd
-		local n = #cdb.order
-		content:SetHeight(math.max(10, n * 26))
-		for i = 1, n do
-			local id = cdb.order[i]
-			local r = rows[i]
-			if not r then
-				r = CreateFrame("Frame", nil, content); r:SetSize(580, 24)
-				r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(20, 20); r.icon:SetPoint("LEFT", 2, 0); r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-				r.name = r:CreateFontString(nil, "OVERLAY"); r.name:SetFont(S.font, 11); r.name:SetPoint("LEFT", 28, 0); r.name:SetWidth(300); r.name:SetJustifyH("LEFT")
-				r.name:SetTextColor(S.text[1], S.text[2], S.text[3])
-				r.cat = UI.Button(r, "", 120, 20); r.cat:SetPoint("LEFT", 340, 0)
-				r.del = UI.Button(r, "x", 26, 20); r.del:SetPoint("LEFT", 468, 0)
-				rows[i] = r
-			end
-			local nm, icon = GetSpellInfo(id)
-			r:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -(i - 1) * 26)
-			r.icon:SetTexture(icon); r.name:SetText(nm or ("ID " .. id))
-			local function label() for _, v in ipairs(CATS) do if v[1] == cdb.spells[id] then r.cat:SetText(v[2]) end end end
-			label()
-			r.cat:SetScript("OnClick", function()
-				local idx = 1
-				for k, v in ipairs(CATS) do if v[1] == cdb.spells[id] then idx = k end end
-				cdb.spells[id] = CATS[idx % #CATS + 1][1]; label(); SP:ApplyAll()
-			end)
-			r.del:SetScript("OnClick", function() SP.CD.RemoveSpell(id); SP:ApplyAll(); p.RefreshList() end)
-			r:Show()
-		end
-		for i = n + 1, #rows do rows[i]:Hide() end
-	end
-	p.ShowSub = Show
-	Show("spells")
-end
-
 ---------------------------------------------------------------- окно
 local defs = {
-	{ "Плашка", function(p) SP.Editor.Build(p) end },
-	{ "Кулдауны", PageCooldowns },
-	{ "Группа", PageGroup },
+	{ "ХП-бар", function(p) SP.Editor.Build(p) end, mod = { "Включить: плашки, ХП и мана игрока, ресурсы", function() return SP.db.mods.plates end, function(v) SP.db.mods.plates = v end } },
+	{ "Кулдауны", function(p) SP.EditorCD.Build(p) end, muted = true, mod = { "Включить: кулдауны (в разработке)", function() return SP.db.cd.enabled end, function(v) SP.db.cd.enabled = v end } },
+	{ "Группа", function(p) SP.EditorGroup.Build(p) end, muted = true, mod = { "Включить: рамки группы (в разработке)", function() return SP.db.grp.enabled end, function(v) SP.db.grp.enabled = v end } },
 	{ "Общее", PageGeneral },
 	{ "Профили", PageProfiles },
 }
+local WIN_W, WIN_H = 700, 690
 
 local function BuildWindow()
 	win = CreateFrame("Frame", "SirusBarsOptions", UIParent)
-	win:SetSize(680, 590); win:SetPoint("CENTER"); win:SetFrameStrata("DIALOG")
+	win:SetSize(WIN_W, WIN_H); win:SetPoint("CENTER"); win:SetFrameStrata("DIALOG")
 	UI.MetalPanel(win, 18, 0.97)
 	win:SetMovable(true); win:EnableMouse(true); win:RegisterForDrag("LeftButton"); win:SetClampedToScreen(true)
 	win:SetScript("OnDragStart", win.StartMoving); win:SetScript("OnDragStop", win.StopMovingOrSizing)
 	win:Hide()
 	tinsert(UISpecialFrames, "SirusBarsOptions")
 	UI.Header(win, "SirusBars", function() win:Hide() end)
+	UI.Text(win, "Автор: MomoTi", 10, S.muted, 28, -(WIN_H - 22))
 	for i, d in ipairs(defs) do
 		local page = CreateFrame("Frame", nil, win)
-		page:SetPoint("TOPLEFT", 20, -78); page:SetSize(640, 490); page.items = {}
+		page:SetPoint("TOPLEFT", 30, -110); page:SetSize(640, 550); page.items = {}
 		page:Hide(); pages[i] = page
 		d[2](page)
-		local t = UI.Button(win, d[1], 120, 24)
-		t:SetPoint("TOPLEFT", 20 + (i - 1) * 126, -44)
+		if d.mod then
+			-- переключатель модуля — самая верхняя строка раздела
+			local c = SP.Editor.W.Check(page, d.mod[1], d.mod[2], d.mod[3], 0, 28, 420)
+		end
+		local t = UI.Button(win, d[1], 124, 24)
+		t:SetPoint("TOPLEFT", 28 + (i - 1) * 129, -44)
 		t:SetScript("OnClick", function() SP.ShowPage(i) end)
+		if d.muted then
+			-- «сырой» раздел: кнопка работает, но выглядит приглушённой
+			t:SetAlpha(0.7)
+			local base = t.SetSelected
+			t.SetSelected = function(self, on) base(self, on); self.text:SetTextColor(0.6, 0.6, 0.6) end
+			t:SetSelected(false)
+		end
 		tabs[i] = t
 	end
 end
 
 function SP.ShowPage(i)
 	for k, p in ipairs(pages) do
-		if k == i then p:Show(); for _, fn in ipairs(p.items) do fn() end; if p.ShowSub then p.ShowSub(p.curSub or "spells") end else p:Hide() end
+		if k == i then p:Show(); for _, fn in ipairs(p.items) do fn() end else p:Hide() end
 		tabs[k]:SetSelected(k == i)
 	end
 	win.current = i
-	if i == 1 then SP.Editor.Refresh(); SP.Editor.RefreshDetails() end
+	if i == 1 then SP.Editor.Refresh(); SP.Editor.RefreshDetails()
+	elseif i == 2 then SP.EditorCD.Refresh(); SP.EditorCD.RefreshDetails()
+	elseif i == 3 then SP.EditorGroup.Refresh(); SP.EditorGroup.RefreshDetails() end
 end
 
 function SP.ToggleOptions()
 	if not SP.db then return end
 	if not win then BuildWindow(); SP.ShowPage(1) end
-	if win:IsShown() then win:Hide() else SP.ShowPage(win.current or 1); win:Show() end
+	if win:IsShown() then win:Hide() else
+		-- окно целиком помещается на экране при любом масштабе интерфейса
+		local fit = math.min(1, (UIParent:GetHeight() * 0.95) / WIN_H, (UIParent:GetWidth() * 0.97) / WIN_W)
+		win:SetScale(fit)
+		SP.ShowPage(win.current or 1); win:Show()
+	end
 end
 SP:OnProfileChanged(function() if win and win:IsShown() then SP.ShowPage(win.current or 1) end end)
 

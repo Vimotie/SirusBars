@@ -47,6 +47,22 @@ local function ReleaseNative(plate)
 	if uf then uf.SPHide = false; uf:SetAlpha(1) end
 end
 
+-- личная плашка игрока (под персонажем): прячем все её стандартные части, кроме нашей
+local function SetPersonalHidden(plate, hide)
+	if not plate then return end
+	local function one(o)
+		if not o or o == plate.SirusBars or not o.SetAlpha then return end
+		if not o.SPHooked then
+			o.SPHooked = true
+			hooksecurefunc(o, "SetAlpha", function(self, a) if a ~= 0 and self.SPHide then self:SetAlpha(0) end end)
+		end
+		o.SPHide = hide
+		o:SetAlpha(hide and 0 or 1)
+	end
+	one(plate.UnitFrame)
+	for _, c in ipairs({ plate:GetChildren() }) do one(c) end
+end
+
 ---------------------------------------------------------------- построение
 local function NewAuraIcon(f)
 	local b = CreateFrame("Frame", nil, f.auras)
@@ -73,7 +89,7 @@ local function Build(plate)
 	bar:SetPoint("CENTER", f, "CENTER", 0, 0)
 	bar:SetStatusBarTexture(S.bar)
 	bar.bg = bar:CreateTexture(nil, "BACKGROUND"); bar.bg:SetAllPoints(); bar.bg:SetTexture(0, 0, 0, 0.6)
-	bar.bev = UI.Bevel(bar, 7)
+	bar.bev = UI.Bevel(bar, 3)
 	f.bar = bar
 	f.hp = Fs(bar.bev.frame, 9, "CENTER")
 	f.name = Fs(f, 10, "LEFT")
@@ -89,7 +105,7 @@ local function Build(plate)
 	local c = CreateFrame("StatusBar", nil, box)
 	c:SetStatusBarTexture(S.bar)
 	c.bg = c:CreateTexture(nil, "BACKGROUND"); c.bg:SetAllPoints(); c.bg:SetTexture(0, 0, 0, 0.6)
-	c.bev = UI.Bevel(c, 5)
+	c.bev = UI.Bevel(c, 2)
 	c.icon = box:CreateTexture(nil, "ARTWORK"); c.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 	c.text = Fs(c.bev.frame, 8, "LEFT"); c.time = Fs(c.bev.frame, 8, "RIGHT")
 	c:SetScript("OnUpdate", CastOnUpdate)
@@ -110,8 +126,7 @@ local function Layout(f)
 	local w, h = Clamp(b.width, 40, 300), Clamp(b.height, 4, 40)
 	f.bar:SetSize(w, h)
 	f.bar:SetStatusBarTexture(S.bar)
-	local R = Clamp(floor(h * 0.6), 5, 10)
-	f.bar.bev:Set(R); f.bar.bev:Show(b.frame)
+	f.bar.bev:Set(Clamp(floor(h / 4 + 0.5), 2, 4)); f.bar.bev:Show(b.frame)
 	SP.SetFont(f.hp, Clamp(el.hp.size, 6, 20))
 	f.hp:ClearAllPoints(); Place(f.hp, f.bar, el.hp)
 	f.hp:SetJustifyH(SP.Horiz(el.hp.ep))
@@ -135,7 +150,7 @@ local function Layout(f)
 	local iw = e.icon and ch or 0
 	c:ClearAllPoints(); c:SetPoint("TOPLEFT", box, "TOPLEFT", iw + (e.icon and 3 or 0), 0); c:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", 0, 0)
 	c:SetStatusBarTexture(S.bar)
-	c.bev:Set(Clamp(floor(ch * 0.5), 4, 8))
+	c.bev:Set(ch >= 14 and 3 or 2)
 	c.icon:SetSize(ch, ch); c.icon:ClearAllPoints(); c.icon:SetPoint("LEFT", box, "LEFT", 0, 0)
 	Vis(c.icon, e.icon)
 	local fs = Clamp(ch - 2, 7, 14)
@@ -151,19 +166,19 @@ local function BaseColor(unit)
 		local _, token = UnitClass(unit)
 		if token then return SP.ClassColor(token) end
 	end
-	if b.tapGrey and UnitIsTapped(unit) and not UnitIsTappedByPlayer(unit) then return 0.5, 0.5, 0.5 end
+	local c = b.colors
+	if b.tapGrey and UnitIsTapped(unit) and not UnitIsTappedByPlayer(unit) then return c.tapped[1], c.tapped[2], c.tapped[3] end
 	local r = UnitReaction(unit, "player") or 4
-	if r <= 2 then return 0.80, 0.15, 0.15
-	elseif r <= 4 then return 0.90, 0.80, 0.20 end
-	return 0.20, 0.70, 0.25
+	local k = (r <= 2 and c.hostile) or (r <= 4 and c.neutral) or c.friendly
+	return k[1], k[2], k[3]
 end
 
-local function ThreatColor(unit, invert)
+-- цвет по агро: 3 = держу уверенно, 1-2 = агро нестабильно, 0 = агро не на мне; nil = моб не в списке угроз
+local function ThreatColor(unit)
 	local st = UnitThreatSituation("player", unit)
 	if not st then return end
-	local c
-	if invert then c = (st >= 2 and S.bad) or (st == 1 and S.warn) or S.good
-	else c = (st == 3 and S.good) or (st >= 1 and S.warn) or S.bad end
+	local t = SP.db.threat.colors
+	local c = (st == 3 and t.mine) or (st >= 1 and t.warn) or t.other
 	return c[1], c[2], c[3]
 end
 
@@ -171,7 +186,7 @@ local function UpdateColor(f)
 	local unit = f.unit
 	local r, g, b
 	if SP.db.threat.enabled and not UnitIsPlayer(unit) and UnitCanAttack("player", unit) then
-		r, g, b = ThreatColor(unit, SP.db.threat.invert)
+		r, g, b = ThreatColor(unit)
 	end
 	if not r then r, g, b = BaseColor(unit) end
 	if f.cr ~= r or f.cg ~= g or f.cb ~= b then
@@ -378,9 +393,16 @@ end
 
 local function FullUpdate(f)
 	local unit, db = f.unit, SP.db
-	if not unit or not db.enabled or not UnitExists(unit) or UnitIsUnit(unit, "player") then
-		f:Hide(); ReleaseNative(f.plate); return
+	local on = unit and SP.On("plates") and UnitExists(unit)
+	if on and UnitIsUnit(unit, "player") then
+		f:Hide(); SetPersonalHidden(f.plate, db.unit.player.on); f.plate.SPPersonalHid = db.unit.player.on or nil; return
 	end
+	if not on then
+		f:Hide(); ReleaseNative(f.plate)
+		if f.plate.SPPersonalHid then SetPersonalHidden(f.plate, false); f.plate.SPPersonalHid = nil end
+		return
+	end
+	if f.plate.SPPersonalHid then SetPersonalHidden(f.plate, false); f.plate.SPPersonalHid = nil end
 	HideNative(f.plate)
 	f:Show()
 	Layout(f)

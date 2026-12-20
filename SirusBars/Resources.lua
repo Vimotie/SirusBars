@@ -41,9 +41,27 @@ local function Anchor(e)
 	return true
 end
 
+local function Put(p, n, size, gap)
+	if p.ln ~= n or p.ls ~= size or p.lg ~= gap then
+		p.ln, p.ls, p.lg = n, size, gap
+		p:SetSize(size, size); p:ClearAllPoints(); p:SetPoint("LEFT", row, "LEFT", (n - 1) * (size + gap), 0)
+	end
+	p:Show()
+end
+local lastCP, lastGUID = 0, nil
+local function ComboSound()
+	local cs = SP.db and SP.db.el.res.csnd
+	if not cs or cs.snd == "none" or not SP.On("plates") then return end
+	local cp = GetComboPoints("player", "target") or 0
+	local guid = UnitGUID("target")
+	if guid == lastGUID and cp ~= lastCP and cp == cs.count and cp > lastCP then SP.PlaySoundKey(cs.snd) end
+	lastCP, lastGUID = cp, guid
+end
+
 local function Update()
+	ComboSound()
 	local e = SP.db and SP.db.el.res
-	if not e or not e.on or not SP.db.enabled then row:Hide(); return end
+	if not e or not e.on or not SP.On("plates") then row:Hide(); return end
 	local size, gap = SP.Clamp(e.size, 5, 30), SP.Clamp(e.gap, 0, 10)
 	local n = 0
 	local now = GetTime()
@@ -55,7 +73,7 @@ local function Update()
 				local p = Pip(n)
 				p:SetStatusBarColor(COMBO[1], COMBO[2], COMBO[3])
 				p:SetValue(i <= cp and 1 or 0)
-				p:SetSize(size, size); p:ClearAllPoints(); p:SetPoint("LEFT", row, "LEFT", (n - 1) * (size + gap), 0); p:Show()
+				Put(p, n, size, gap)
 			end
 		end
 	end
@@ -69,7 +87,7 @@ local function Update()
 			p:SetStatusBarColor(c[1], c[2], c[3])
 			if ready or not dur or dur <= 0 then p:SetValue(1)
 			else p:SetValue(math.min(1, math.max(0, (now - start) / dur))) end
-			p:SetSize(size, size); p:ClearAllPoints(); p:SetPoint("LEFT", row, "LEFT", (n - 1) * (size + gap), 0); p:Show()
+			Put(p, n, size, gap)
 		end
 	end
 	for i = n + 1, #pips do pips[i]:Hide() end
@@ -82,11 +100,11 @@ local acc = 0
 local drv = CreateFrame("Frame")
 drv:SetScript("OnUpdate", function(_, el)
 	acc = acc + el
-	if acc < 0.1 then return end
+	if acc < (CLASS == "DEATHKNIGHT" and 0.1 or 0.3) then return end -- руны перезаряжаются плавно, остальное идёт и по событиям
 	acc = 0
 	Update()
 end)
-drv:RegisterEvent("PLAYER_TARGET_CHANGED")
+drv:RegisterEvent("PLAYER_TARGET_CHANGED"); drv:RegisterEvent("UNIT_COMBO_POINTS")
 drv:SetScript("OnEvent", function() acc = 1 end)
 
 SP:MakeMovable(row, function() return SP.db.el.res.scr end)

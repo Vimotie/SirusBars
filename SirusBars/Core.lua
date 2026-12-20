@@ -9,42 +9,75 @@ local format, sub, find, match, gsub, concat = string.format, string.sub, string
 ---------------------------------------------------------------- настройки по умолчанию
 SP.defaults = {
 	enabled = true,
-	bar = { width = 120, height = 12, frame = true, colorMode = "reaction", tapGrey = true, namesOnlyFriendly = true },
-	threat = { enabled = true, invert = false },
+	bar = { width = 120, height = 10, frame = true, colorMode = "reaction", tapGrey = true, namesOnlyFriendly = true,
+		colors = { hostile = { 0.80, 0.15, 0.15 }, neutral = { 0.90, 0.80, 0.20 }, friendly = { 0.20, 0.70, 0.25 }, tapped = { 0.50, 0.50, 0.50 } } },
+	threat = { enabled = true, colors = { mine = { 0.20, 0.80, 0.20 }, warn = { 1.00, 0.65, 0.00 }, other = { 0.85, 0.15, 0.15 } } },
 	target = { scale = 1.15, border = true, dim = true, otherAlpha = 0.7 },
 	-- элементы плашки: ep = точка элемента, bp = точка ХП-бара, x/y = смещение (задаётся перетаскиванием в редакторе)
 	el = {
 		name   = { on = true,  ep = "BOTTOMLEFT",  bp = "TOPLEFT",  x = 0, y = 3, size = 10, maxw = 100 },
 		level  = { on = true,  ep = "BOTTOMRIGHT", bp = "TOPRIGHT", x = 0, y = 3, size = 9 },
 		hp     = { on = true,  ep = "CENTER", bp = "CENTER", x = 0, y = 0, size = 9, fmt = "both" },
-		raid   = { on = true,  ep = "RIGHT",  bp = "LEFT",   x = -4, y = 0, size = 18 },
-		auras  = { on = false, ep = "BOTTOMLEFT", bp = "TOPLEFT", x = 0, y = 18, size = 20, max = 6, gap = 2,
+		raid   = { on = true,  ep = "BOTTOM", bp = "TOP",    x = 0, y = 16, size = 18 },
+		auras  = { on = false, ep = "RIGHT", bp = "LEFT", x = -4, y = 0, size = 16, max = 6, gap = 1,
 			mine = true, all = false, purge = true, timers = true },
 		cast   = { on = true,  ep = "TOPLEFT", bp = "BOTTOMLEFT", x = 0, y = -5, w = 0, h = 10, icon = true, timer = true,
 			keyList = "", keySound = false },
 		elite  = { on = true,  ep = "LEFT", bp = "RIGHT", x = 4, y = 0, size = 16 },
 		res    = { on = true,  ep = "BOTTOM", bp = "TOP", x = 0, y = 20, size = 10, gap = 2, combo = true, runes = true,
-			mode = "target", locked = true, scr = { point = "CENTER", rel = "CENTER", x = 0, y = -150 } },
+			mode = "target", locked = true, csnd = { count = 5, snd = "none" }, scr = { point = "CENTER", rel = "CENTER", x = 0, y = -150 } },
+	},
+	mig = 0,
+	mods = { plates = true },
+	-- отдельные плашки игрока (заменяют стандартные рамки, включаются в «Общее»)
+	unit = {
+		free = false,
+		player = { on = false, hideOOC = false, width = 220, height = 22, manaHeight = 8, text = "both", classColor = true,
+			point = "CENTER", rel = "CENTER", x = 0, y = -130 },
+		cast = { on = false, width = 260, height = 18, icon = true, timer = true, point = "CENTER", rel = "CENTER", x = 0, y = -162 },
 	},
 	grp = {
-		debuffs = { on = false, size = 22, max = 5, pos = "above", mineOnly = false,
+		enabled = false, -- модуль групповых рамок (по умолчанию выключен)
+		-- вид самой групповой рамки (CompactUnitFrame клиента); работает только при frame.on, иначе рамки Blizzard не трогаются
+		frame = { on = false, own = true, solo = false, unlock = false, pos = { point = "LEFT", rel = "LEFT", x = 24, y = 40 }, width = 0, height = 0, tex = "off",   -- tex: off | sirus | flat
+			name   = { on = true, custom = false, ep = "TOPLEFT",  bp = "TOPLEFT",  x = 4,  y = -3, size = 10, maxw = 0 },
+			status = { on = true, custom = false, ep = "BOTTOM",   bp = "BOTTOM",   x = 0,  y = 6,  size = 10 },
+			role   = { on = true, custom = false, ep = "TOPRIGHT", bp = "TOPRIGHT", x = -2, y = -2, size = 12 },
+			mark   = { on = false, custom = false, ep = "TOP",      bp = "TOP",      x = 0,  y = -2, size = 14 },
+			center = { on = false, custom = false, ep = "CENTER",   bp = "CENTER",   x = 0,  y = 0,  size = 18 },
+			ready  = { on = false, custom = false, ep = "CENTER",   bp = "CENTER",   x = 0,  y = 0,  size = 18 },
+			buffs      = { on = true, custom = false, ep = "BOTTOMRIGHT", bp = "BOTTOMRIGHT", x = -3, y = 3, size = 11, gap = 0 },
+			stdDebuffs = { on = true, custom = false, ep = "BOTTOMLEFT",  bp = "BOTTOMLEFT",  x = 3,  y = 3, size = 11, gap = 0 },
+			dispel     = { on = true, custom = false, ep = "TOPRIGHT",    bp = "TOPRIGHT",    x = -3, y = -3, size = 11, gap = 0 },
+			power   = { on = true },
+			hl      = { aggro = true, select = true, borders = true },
+		},
+		watch = { on = true, size = 18, gap = 2, ep = "LEFT", bp = "LEFT", x = 3, y = 0, list = {} },
+		binds = { on = true, size = 10, ep = "BOTTOMLEFT", bp = "BOTTOMLEFT", x = 2, y = 14 },
+		debuffs = { on = false, size = 16, max = 5, gap = 1, ep = "BOTTOMLEFT", bp = "TOPLEFT", x = 2, y = 3, mineOnly = false,
 			Magic = true, Curse = true, Disease = true, Poison = true, other = false },
-		mobs = { on = false },
+		glow  = { on = false, thick = 2, pulse = true },
+		tint  = { on = false, alpha = 0.25 },
+		aggro = { on = false, ep = "TOPLEFT", bp = "TOPLEFT", x = 3, y = -3, size = 10 },
+		mobs  = { on = false, ep = "TOPRIGHT", bp = "TOPRIGHT", x = -3, y = -3, size = 12 },
+		colors = { Magic = { 0.20, 0.60, 1.00 }, Curse = { 0.70, 0.25, 0.90 }, Disease = { 0.65, 0.45, 0.15 },
+			Poison = { 0.10, 0.80, 0.20 }, other = { 0.85, 0.15, 0.15 } },
 	},
-	counter = { enabled = true, hideZero = true, locked = true, point = "TOP", rel = "TOP", x = 0, y = -120 },
 	cd = {
-		enabled = true, glow = true, grey = true,
+		enabled = false, glow = true, grey = true, free = false,
+		point = "CENTER", rel = "CENTER", x = 0, y = -260, -- положение всей панели (двигает HUD-менеджер)
 		spells = {}, order = {}, auto = true,
-		essential = { on = true, size = 40, gap = 3, perRow = 6, locked = true, point = "CENTER", rel = "CENTER", x = 0, y = -200 },
-		utility   = { on = true, size = 30, gap = 3, perRow = 8, locked = true, point = "CENTER", rel = "CENTER", x = 0, y = -250 },
-		buffs     = { on = false, size = 32, gap = 3, perRow = 8, locked = true, point = "CENTER", rel = "CENTER", x = 0, y = -150, list = "", target = false },
-		bars      = { on = false, w = 180, h = 18, gap = 3, locked = true, point = "CENTER", rel = "CENTER", x = 250, y = -100, list = "" },
+		essential = { on = true, combatOnly = false, timer = { on = true, ep = "CENTER", bp = "CENTER", x = 0, y = 0, size = 0 }, count = { on = true, ep = "BOTTOMRIGHT", bp = "BOTTOMRIGHT", x = -1, y = 2, size = 0 }, size = 40, gap = 3, perRow = 6, ox = 0, oy = 0 },
+		utility   = { on = true, combatOnly = false, timer = { on = true, ep = "CENTER", bp = "CENTER", x = 0, y = 0, size = 0 }, count = { on = true, ep = "BOTTOMRIGHT", bp = "BOTTOMRIGHT", x = -1, y = 2, size = 0 }, size = 30, gap = 3, perRow = 8, ox = 0, oy = -50 },
+		buffs     = { on = false, combatOnly = true, track = {}, alert = { on = false, sound = true, snd = "RaidWarning" }, timer = { on = true, ep = "CENTER", bp = "CENTER", x = 0, y = 0, size = 0 }, count = { on = true, ep = "BOTTOMRIGHT", bp = "BOTTOMRIGHT", x = -1, y = 2, size = 0 }, size = 32, gap = 3, perRow = 8, ox = 0, oy = 52, list = "", target = false },
+		bars      = { on = false, combatOnly = true, track = {}, alert = { on = false, sound = true, snd = "RaidWarning" }, name = { on = true, ep = "LEFT", bp = "LEFT", x = 5, y = 0, size = 0 }, time = { on = true, ep = "RIGHT", bp = "RIGHT", x = -5, y = 0, size = 0 }, w = 180, h = 18, gap = 3, ox = 0, oy = -100, list = "" },
 	},
 }
 SP.globalDefaults = {
 	minimap = { angle = 215, hide = false },
-	editor = { grid = false, snapGrid = true, align = true, gridSize = 5 },
+	editor = { grid = false, snapGrid = true, align = true, gridSize = 5, zoom = 1 },
 	seen = { casts = {}, buffs = {}, n = { casts = 0, buffs = 0 } },
+	cdSeen = {}, sounds = {},
 }
 
 ---------------------------------------------------------------- утилиты
@@ -205,12 +238,30 @@ function SP.Deserialize(s)
 	return res
 end
 
+-- копия пользовательской таблицы с ограничениями (для пустых по умолчанию таблиц: способности, отслеживаемые баффы)
+local function copyLimited(t, depth)
+	local out, n = {}, 0
+	for k, v in pairs(t) do
+		n = n + 1
+		if n > 400 then break end
+		local tk, tv = type(k), type(v)
+		if tk == "string" or tk == "number" then
+			if tv == "number" then if v == v and v < 1e6 and v > -1e6 then out[k] = v end
+			elseif tv == "boolean" then out[k] = v
+			elseif tv == "string" then if #v <= 200 then out[k] = v end
+			elseif tv == "table" and depth < 3 then out[k] = copyLimited(v, depth + 1) end
+		end
+	end
+	return out
+end
+
 local function sanitize(def, src)
 	local out = {}
 	for k, dv in pairs(def) do
 		local sv = src[k]
 		if type(dv) == "table" then
-			out[k] = sanitize(dv, type(sv) == "table" and sv or {})
+			if next(dv) == nil then out[k] = (type(sv) == "table") and copyLimited(sv, 1) or {}
+			else out[k] = sanitize(dv, type(sv) == "table" and sv or {}) end
 		elseif type(sv) == type(dv) then
 			if type(sv) == "number" and (sv ~= sv or sv > 1e6 or sv < -1e6) then sv = dv end
 			if type(sv) == "string" and #sv > 400 then sv = dv end
@@ -224,11 +275,18 @@ end
 
 
 ---------------------------------------------------------------- нижний регистр с кириллицей и словарь «виденного»
+local lowerCache, lowerN = {}, 0
 function SP.ULower(s)
-	s = string.lower(s or "")
+	if not s then return "" end
+	local c = lowerCache[s]
+	if c then return c end
+	local orig = s
+	s = string.lower(s)
 	s = gsub(s, "\208([\144-\159])", function(c) return "\208" .. string.char(c:byte() + 32) end)
 	s = gsub(s, "\208([\160-\175])", function(c) return "\209" .. string.char(c:byte() - 32) end)
 	s = gsub(s, "\208\129", "\209\145")
+	if lowerN > 1500 then lowerCache, lowerN = {}, 0 end
+	lowerCache[orig] = s; lowerN = lowerN + 1
 	return s
 end
 
@@ -265,8 +323,38 @@ function SP:OnApply(fn) applyList[#applyList + 1] = fn end
 function SP:OnProfileChanged(fn) profileList[#profileList + 1] = fn end
 SP.RegisterCallback = SP.OnApply -- для других модов: SirusBars:RegisterCallback(fn)
 
+-- одноразовая миграция профиля на 0.11: тихие значения по умолчанию, новые позиции
+-- включён ли модуль: plates (плашки, ХП/мана игрока, ресурсы), cd (кулдауны), group (рамки группы)
+function SP.On(mod)
+	local db = SP.db
+	if not db or not db.enabled then return false end
+	if mod == "plates" then return db.mods.plates and true or false end
+	if mod == "cd" then return db.cd.enabled and true or false end
+	if mod == "group" then return db.grp.enabled and true or false end
+	return true
+end
+
+local function Migrate(db)
+	local m = db.mig or 0
+	if m < 11 then
+		-- 0.11: тихие значения по умолчанию, новые позиции
+		local f = db.grp.frame
+		f.mark.on, f.center.on, f.ready.on = false, false, false
+		db.grp.glow.on, db.grp.tint.on = false, false
+		f.own = true
+		db.cd.buffs.combatOnly, db.cd.bars.combatOnly = true, true
+		local p, c = db.unit.player, db.unit.cast
+		if p.x == -260 and p.y == -220 then p.x, p.y = 0, -130 end
+		if c.x == 0 and c.y == -190 then c.y = -162 end
+		if db.cd.y == -200 then db.cd.y = -260 end
+	end
+	if m < 14 then db.mods.plates, db.cd.enabled, db.grp.enabled = true, false, false end -- сборка: включены только плашки
+	db.mig = 14
+end
+
 function SP:ApplyAll()
 	if not self.db then return end
+	Migrate(self.db)
 	for i = 1, #applyList do
 		local ok, err = pcall(applyList[i])
 		if not ok then geterrorhandler()(err) end
@@ -423,7 +511,7 @@ end)
 
 SLASH_SIRUSBARS1 = "/sbars"
 SlashCmdList["SIRUSBARS"] = function(msg)
-	if msg == "dump" and SP.Dump then SP.Dump() else
+	if msg == "cd" and SP.CD then SP.CD.Report() elseif msg == "scan" and SP.Scan then SP.Scan() elseif msg == "dump" and SP.Dump then SP.Dump() else
 		if SP.ToggleOptions then SP.ToggleOptions() end
 	end
 end

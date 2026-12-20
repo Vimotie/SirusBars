@@ -161,26 +161,80 @@ function UI.Button(parent, text, w, h)
 	return b
 end
 
--- серебряная скошенная рамка вокруг бара (текстура bevel.tga), снаружи от parent
-function UI.Bevel(parent, R)
+-- серебряная скошенная рамка вокруг бара (bevel.tga). T = толщина рамки в пикселях (целое): рамка стоит снаружи полосы
+-- и точно совпадает с краем полосы, поэтому при любом размере бара ХП вписывается ровно.
+function UI.Bevel(parent, T)
 	local f = CreateFrame("Frame", nil, parent)
 	f:SetAllPoints(parent)
 	f:SetFrameLevel(parent:GetFrameLevel() + 3)
 	local o = { frame = f }
-	o.slice = UI.Slice(f, "OVERLAY", "bevel", R)
-	function o:Set(R2)
-		R2 = R2 or R
-		o.outset = floor(7 * R2 / 16 + 0.5)
-		o.slice:Layout(R2, -o.outset)
+	o.slice = UI.Slice(f, "OVERLAY", "bevel", 8)
+	function o:Set(t)
+		t = math.max(1, floor(t + 0.5))
+		o.outset = t
+		o.slice:Layout(2 * t, -t)
 	end
 	function o:Color(r, g, b, a) self.slice:Color(r, g, b, a) end
 	function o:Show(on) if on then f:Show() else f:Hide() end end
-	o:Set(R)
+	o:Set(T)
 	return o
 end
 
+-- чекбокс в стиле макета: кликабельна вся строка (квадрат + подпись)
+function UI.Check(parent, label, w, onChange)
+	local c = CreateFrame("Button", nil, parent)
+	c:SetSize(w or 140, 22)
+	local box = CreateFrame("Frame", nil, c)
+	box:SetSize(16, 16); box:SetPoint("LEFT", 2, 0)
+	local rnd = Round(box, 4, "rnd-fill", "rnd-ring")
+	rnd:Fill(0.09, 0.09, 0.09, 1); rnd:Ring(S.ringGray[1], S.ringGray[2], S.ringGray[3], 1)
+	c.mark = box:CreateTexture(nil, "OVERLAY")
+	c.mark:SetTexture("Interface\\Buttons\\UI-CheckBox-Check"); c.mark:SetSize(26, 26); c.mark:SetPoint("CENTER", 0, 0); c.mark:Hide()
+	c.text = c:CreateFontString(nil, "OVERLAY")
+	c.text:SetFont(S.font, 11); c.text:SetPoint("LEFT", box, "RIGHT", 6, 0); c.text:SetWidth((w or 140) - 26); c.text:SetJustifyH("LEFT")
+	c.text:SetTextColor(S.text[1], S.text[2], S.text[3]); c.text:SetShadowColor(0, 0, 0, 1); c.text:SetShadowOffset(1, -1)
+	c.text:SetText(label or "")
+	c.checked = false
+	function c:SetChecked(v) self.checked = v and true or false; if self.checked then self.mark:Show() else self.mark:Hide() end end
+	function c:GetChecked() return self.checked end
+	c:SetScript("OnClick", function(self) self:SetChecked(not self.checked); if onChange then onChange(self.checked) end end)
+	c:SetScript("OnEnter", function() rnd:Ring(S.ringHi[1], S.ringHi[2], S.ringHi[3], 1) end)
+	c:SetScript("OnLeave", function() rnd:Ring(S.ringGray[1], S.ringGray[2], S.ringGray[3], 1) end)
+	return c
+end
+
+-- цветная кнопка: выбор цвета через стандартное окно ColorPickerFrame. get() -> {r,g,b}, set({r,g,b})
+function UI.Swatch(parent, label, get, set, w)
+	local b = CreateFrame("Button", nil, parent)
+	b:SetSize(w or 165, 22)
+	b.bd = b:CreateTexture(nil, "BACKGROUND"); b.bd:SetTexture(S.flat); b.bd:SetVertexColor(0.45, 0.4, 0.3, 1)
+	b.bd:SetSize(20, 20); b.bd:SetPoint("LEFT", 1, 0)
+	b.sw = b:CreateTexture(nil, "ARTWORK"); b.sw:SetTexture(S.flat); b.sw:SetSize(18, 18); b.sw:SetPoint("CENTER", b.bd, "CENTER")
+	b.text = b:CreateFontString(nil, "OVERLAY"); b.text:SetFont(S.font, 11); b.text:SetPoint("LEFT", b.bd, "RIGHT", 6, 0)
+	b.text:SetWidth((w or 165) - 30); b.text:SetJustifyH("LEFT"); b.text:SetTextColor(S.text[1], S.text[2], S.text[3])
+	b.text:SetShadowColor(0, 0, 0, 1); b.text:SetShadowOffset(1, -1); b.text:SetText(label)
+	function b:Refresh() local c = get(); self.sw:SetVertexColor(c[1], c[2], c[3]) end
+	b:SetScript("OnEnter", function(self) self.bd:SetVertexColor(1, 0.82, 0.2, 1) end)
+	b:SetScript("OnLeave", function(self) self.bd:SetVertexColor(0.45, 0.4, 0.3, 1) end)
+	b:SetScript("OnClick", function(self)
+		local c = get()
+		ColorPickerFrame.hasOpacity = false
+		ColorPickerFrame.opacityFunc = nil
+		ColorPickerFrame.previousValues = { r = c[1], g = c[2], b = c[3] }
+		ColorPickerFrame.func = function()
+			local r, g, bl = ColorPickerFrame:GetColorRGB()
+			set({ r, g, bl }); self:Refresh()
+		end
+		ColorPickerFrame.cancelFunc = function(prev) set({ prev.r, prev.g, prev.b }); self:Refresh() end
+		ColorPickerFrame:SetColorRGB(c[1], c[2], c[3])
+		ColorPickerFrame:SetFrameStrata("FULLSCREEN_DIALOG")
+		ColorPickerFrame:Hide(); ColorPickerFrame:Show()
+	end)
+	return b
+end
+
 -- список подсказок под полем ввода. getList(текст) -> { {text=, icon=, ...}, ... }; tokenMode: подсказки для последнего слова списка через запятую
-function UI.Suggest(edit, getList, onPick, tokenMode)
+function UI.Suggest(edit, getList, onPick, tokenMode, showEmpty)
 	local box = CreateFrame("Frame", nil, UIParent)
 	box:SetFrameStrata("TOOLTIP"); box:SetSize(240, 10); box:Hide()
 	box.bg = box:CreateTexture(nil, "BACKGROUND"); box.bg:SetAllPoints(); box.bg:SetTexture(0.06, 0.06, 0.07, 0.97)
@@ -231,8 +285,15 @@ function UI.Suggest(edit, getList, onPick, tokenMode)
 		local q = self:GetText()
 		if tokenMode then q = q:match("([^,;]*)$") or q end
 		q = q:match("^%s*(.-)%s*$")
-		Show(q ~= "" and getList(q) or {})
+		Show((q ~= "" or showEmpty) and getList(q) or {})
 	end)
+	if showEmpty then
+		edit:HookScript("OnEditFocusGained", function(self)
+			local q = self:GetText()
+			if tokenMode then q = q:match("([^,;]*)$") or q end
+			Show(getList(q:match("^%s*(.-)%s*$")) or {})
+		end)
+	end
 	edit:HookScript("OnEditFocusLost", function() box.hideAt = GetTime() + 0.35 end)
 	edit:HookScript("OnEnterPressed", function() box:Hide() end)
 	edit:HookScript("OnEscapePressed", function() box:Hide() end)

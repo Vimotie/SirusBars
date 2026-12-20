@@ -9,6 +9,7 @@ SP.Editor = Ed
 
 local ELS = {
 	{ "bar",   "ХП-бар" },
+	{ "colors", "Цвета и агро" },
 	{ "name",  "Имя" },
 	{ "level", "Уровень" },
 	{ "hp",    "Текст ХП" },
@@ -27,14 +28,8 @@ local function Changed() SP:ApplyAll(); Ed.Refresh() end
 local function E(key) return SP.db.el[key] end
 
 local function Check(parent, label, get, set, x, y, w)
-	uid = uid + 1
-	local name = "SirusBarsEChk" .. uid
-	local c = CreateFrame("CheckButton", name, parent, "InterfaceOptionsCheckButtonTemplate")
+	local c = UI.Check(parent, label, w or 140, function(v) set(v); Changed() end)
 	c:SetPoint("TOPLEFT", x, y)
-	local t = _G[name .. "Text"]
-	t:SetFont(S.font, 11); t:SetWidth(w or 140); t:SetJustifyH("LEFT"); t:SetText(label)
-	t:SetTextColor(S.text[1], S.text[2], S.text[3])
-	c:SetScript("OnClick", function(self) set(self:GetChecked() and true or false); Changed() end)
 	parent.items[#parent.items + 1] = function() c:SetChecked(get() and true or false) end
 	return c
 end
@@ -73,7 +68,7 @@ local function Cycle(parent, label, values, get, set, x, y, w)
 	parent.items[#parent.items + 1] = refresh
 end
 
-local function Input(parent, label, get, set, x, y, w, suggest)
+local function Input(parent, label, get, set, x, y, w, suggest, emptyList)
 	uid = uid + 1
 	UI.Text(parent, label, 11, S.text, x, y)
 	local e = CreateFrame("EditBox", "SirusBarsEEdit" .. uid, parent, "InputBoxTemplate")
@@ -81,7 +76,7 @@ local function Input(parent, label, get, set, x, y, w, suggest)
 	e:SetFont(S.font, 11)
 	e:SetScript("OnEnterPressed", function(self) set(self:GetText()); self:ClearFocus(); Changed() end)
 	e:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-	if suggest then UI.Suggest(e, suggest, nil, true) end
+	if suggest then UI.Suggest(e, suggest, nil, true, emptyList) end
 	parent.items[#parent.items + 1] = function() e:SetText(get() or "") end
 end
 Ed.W = { Check = Check, Slider = Slider, Cycle = Cycle, Input = Input }
@@ -90,20 +85,48 @@ Ed.W = { Check = Check, Slider = Slider, Cycle = Cycle, Input = Input }
 local DET = {}
 DET.bar = function(p)
 	local d = function() return SP.db end
-	Slider(p, "Ширина", 60, 220, 2, function() return d().bar.width end, function(v) d().bar.width = v end, 0, 0)
-	Slider(p, "Высота", 6, 30, 1, function() return d().bar.height end, function(v) d().bar.height = v end, 175, 0)
+	Slider(p, "Ширина", 40, 400, 1, function() return d().bar.width end, function(v) d().bar.width = v end, 0, 0)
+	Slider(p, "Высота", 4, 60, 1, function() return d().bar.height end, function(v) d().bar.height = v end, 175, 0)
 	Check(p, "Серебряная рамка", function() return d().bar.frame end, function(v) d().bar.frame = v end, 0, -52, 165)
-	Check(p, "Серый чужой моб", function() return d().bar.tapGrey end, function(v) d().bar.tapGrey = v end, 175, -52, 165)
-	Check(p, "Союзники: только имя", function() return d().bar.namesOnlyFriendly end, function(v) d().bar.namesOnlyFriendly = v end, 0, -76, 165)
-	Check(p, "Цвет по угрозе", function() return d().threat.enabled end, function(v) d().threat.enabled = v end, 175, -76, 165)
-	Check(p, "Обратить (ДД/хил)", function() return d().threat.invert end, function(v) d().threat.invert = v end, 0, -100, 165)
-	Check(p, "Рамка у цели", function() return d().target.border end, function(v) d().target.border = v end, 175, -100, 165)
-	Cycle(p, "Игроки", { { "reaction", "как все" }, { "class", "по классу" } },
-		function() return d().bar.colorMode end, function(v) d().bar.colorMode = v end, 0, -128, 165)
-	Check(p, "Затемнять других", function() return d().target.dim end, function(v) d().target.dim = v end, 175, -128, 165)
-	local hint = UI.Text(p, "Цвет: игрок по классу (если включено) → серый чужой моб → красный/жёлтый/зелёный по отношению → при угрозе: зелёный/оранжевый/красный.", 9, S.muted, 0, -196); hint:SetWidth(340)
-	Slider(p, "Масштаб цели", 1, 1.6, 0.05, function() return d().target.scale end, function(v) d().target.scale = v end, 0, -150, "%.2f")
-	Slider(p, "Яркость других", 0.2, 1, 0.05, function() return d().target.otherAlpha end, function(v) d().target.otherAlpha = v end, 175, -150, "%.2f")
+	Check(p, "Союзники: только имя", function() return d().bar.namesOnlyFriendly end, function(v) d().bar.namesOnlyFriendly = v end, 175, -52, 165)
+	Check(p, "Рамка у цели", function() return d().target.border end, function(v) d().target.border = v end, 0, -78, 165)
+	Check(p, "Затемнять других", function() return d().target.dim end, function(v) d().target.dim = v end, 175, -78, 165)
+	Slider(p, "Масштаб цели", 1, 1.6, 0.05, function() return d().target.scale end, function(v) d().target.scale = v end, 0, -104, "%.2f")
+	Slider(p, "Яркость других", 0.2, 1, 0.05, function() return d().target.otherAlpha end, function(v) d().target.otherAlpha = v end, 175, -104, "%.2f")
+	UI.Text(p, "Цвета бара и агро — в пункте «Цвета и агро».", 10, S.muted, 0, -170)
+end
+DET.colors = function(p)
+	local d = function() return SP.db end
+	local function sw(label, tbl, key, x, y)
+		local b = UI.Swatch(p, label, function() return tbl()[key] end, function(c)
+			local t = tbl()[key]; t[1], t[2], t[3] = c[1], c[2], c[3]; Changed()
+		end, 165)
+		b:SetPoint("TOPLEFT", x, y)
+		p.items[#p.items + 1] = function() b:Refresh() end
+	end
+	local bc = function() return d().bar.colors end
+	local tc = function() return d().threat.colors end
+	UI.Text(p, "Цвет бара по отношению", 11, S.gold, 0, 0)
+	sw("Враждебный", bc, "hostile", 0, -18); sw("Нейтральный", bc, "neutral", 0, -44)
+	sw("Дружественный", bc, "friendly", 0, -70); sw("Чужой моб", bc, "tapped", 0, -96)
+	UI.Text(p, "Цвет по агро (угрозе)", 11, S.gold, 175, 0)
+	sw("Агро на мне", tc, "mine", 175, -18); sw("Агро нестабильно", tc, "warn", 175, -44); sw("Агро не на мне", tc, "other", 175, -70)
+	Check(p, "Красить по агро", function() return d().threat.enabled end, function(v) d().threat.enabled = v end, 175, -96, 165)
+	Check(p, "Игроков — по цвету класса", function() return d().bar.colorMode == "class" end, function(v) d().bar.colorMode = v and "class" or "reaction" end, 0, -126, 165)
+	Check(p, "Чужой моб — серым", function() return d().bar.tapGrey end, function(v) d().bar.tapGrey = v end, 175, -126, 165)
+	local function preset(a, b, c)
+		local t = d().threat.colors
+		t.mine[1], t.mine[2], t.mine[3] = a[1], a[2], a[3]
+		t.warn[1], t.warn[2], t.warn[3] = b[1], b[2], b[3]
+		t.other[1], t.other[2], t.other[3] = c[1], c[2], c[3]
+		Changed(); Ed.RefreshDetails()
+	end
+	local G, O, R = { 0.2, 0.8, 0.2 }, { 1, 0.65, 0 }, { 0.85, 0.15, 0.15 }
+	local b1 = UI.Button(p, "Агро как у танка", 165, 22); b1:SetPoint("TOPLEFT", 0, -158)
+	b1:SetScript("OnClick", function() preset(G, O, R) end)
+	local b2 = UI.Button(p, "Агро как у ДД / хила", 165, 22); b2:SetPoint("TOPLEFT", 175, -158)
+	b2:SetScript("OnClick", function() preset(R, O, G) end)
+	UI.Text(p, "Танк: зелёный, когда моб бьёт вас. ДД и хил: наоборот. Любой цвет можно задать самому (клик по квадрату).", 9, S.muted, 0, -188):SetWidth(340)
 end
 DET.name = function(p)
 	Slider(p, "Размер", 7, 20, 1, function() return E("name").size end, function(v) E("name").size = v end, 0, 0)
@@ -140,7 +163,7 @@ DET.cast = function(p)
 	Check(p, "Таймер", function() return E("cast").timer end, function(v) E("cast").timer = v end, 105, -52, 100)
 	Check(p, "Звук ключевого", function() return E("cast").keySound end, function(v) E("cast").keySound = v end, 210, -52, 130)
 	Input(p, "Ключевые касты: начните вводить, выберите из списка (Enter)", function() return E("cast").keyList end,
-		function(v) E("cast").keyList = v end, 0, -84, 330, function(q) return SP.Suggestions("casts", q) end)
+		function(v) E("cast").keyList = v end, 0, -84, 330, function(q) return SP.Suggestions("casts", q) end, false)
 	UI.Text(p, "В списке — касты, которые вы уже видели у врагов.", 10, S.muted, 0, -130)
 end
 DET.res = function(p)
@@ -151,6 +174,11 @@ DET.res = function(p)
 	Cycle(p, "Где", { { "target", "на плашке цели" }, { "screen", "на экране" } },
 		function() return E("res").mode end, function(v) E("res").mode = v end, 0, -82, 165)
 	Check(p, "Закрепить (на экране)", function() return E("res").locked end, function(v) E("res").locked = v end, 175, -82, 165)
+	Slider(p, "Звук на очке №", 1, 5, 1, function() return E("res").csnd.count end, function(v) E("res").csnd.count = v end, 0, -122)
+	local b = UI.Button(p, "", 165, 20); b:SetPoint("TOPLEFT", 175, -132)
+	local function label() b:SetText("Звук: " .. SP.Watch.SoundName(E("res").csnd.snd)) end
+	b:SetScript("OnClick", function() SP.Watch.ChooseSound(E("res").csnd.snd, function(k) E("res").csnd.snd = k; label() end) end)
+	p.items = p.items or {}; p.items[#p.items + 1] = label; label()
 end
 
 ---------------------------------------------------------------- превью
@@ -264,42 +292,91 @@ local function DrawGrid()
 	for i = n + 1, #gridLines do gridLines[i]:Hide() end
 end
 
+-- перетаскивание, выбор слоёв и сдвиг стрелками (та же логика, что в Canvas)
+local pend, orderN = nil, 0
+
+local function Drop(f, key)
+	local e = E(key)
+	local er, br = RectOf(f), RectOf(PB)
+	local ep, bp, x, y = SP.DeriveAnchor(er, br)
+	x, y = floor(x / Z + 0.5), floor(y / Z + 0.5)
+	if math.abs(x) <= 1 then x = 0 end
+	if math.abs(y) <= 1 then y = 0 end
+	e.ep, e.bp, e.x, e.y = ep, bp, x, y
+	Changed()
+end
+
+local function Under()
+	local cx, cy = GetCursorPosition()
+	local list = {}
+	for _, f in pairs(pel) do
+		if f:IsShown() then
+			local s = f:GetEffectiveScale()
+			local x, y, l, r, b, t = cx / s, cy / s, f:GetLeft(), f:GetRight(), f:GetBottom(), f:GetTop()
+			if l and x >= l and x <= r and y >= b and y <= t then list[#list + 1] = f end
+		end
+	end
+	table.sort(list, function(a, b) return a.order > b.order end)
+	return list
+end
+
+local function Drive()
+	if not pend then return end
+	local x, y = GetCursorPosition()
+	local f = pend.f
+	if not pend.started then
+		if math.abs(x - pend.sx) + math.abs(y - pend.sy) < 6 then return end
+		pend.started = true
+		local s = f:GetEffectiveScale()
+		f.ox, f.oy, f.w, f.h = f:GetLeft() - pend.sx / s, f:GetBottom() - pend.sy / s, f:GetWidth(), f:GetHeight()
+	end
+	local s2 = f:GetEffectiveScale()
+	local l, b = x / s2 + f.ox, y / s2 + f.oy
+	local r, gx, gy = Snap(f.key, { l = l, r = l + f.w, b = b, t = b + f.h })
+	f:ClearAllPoints(); f:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", r.l, r.b)
+	ShowGuides(gx, gy)
+end
+
+local function PreviewDown(f0)
+	local list = Under()
+	local pick, cycle = list[1] or f0, false
+	for _, g in ipairs(list) do if g.key == selected then pick = g; cycle = #list > 1; break end end
+	local x, y = GetCursorPosition()
+	pend = { f = pick, sx = x, sy = y, cycle = cycle, list = list }
+	if pick.key ~= selected then Select(pick.key) end
+	P:SetScript("OnUpdate", Drive)
+end
+
+local function PreviewUp()
+	local p = pend
+	if not p then return end
+	pend = nil; P:SetScript("OnUpdate", nil)
+	if p.started then guideV:Hide(); guideH:Hide(); Drop(p.f, p.f.key)
+	elseif p.cycle then
+		for i, g in ipairs(p.list) do if g == p.f then Select(p.list[i % #p.list + 1].key); break end end
+	end
+end
+
+local function Nudge(dx, dy)
+	local f = pel[selected]
+	if not f or not f:IsShown() then return end
+	local m = IsShiftKeyDown() and 10 or 1
+	f:ClearAllPoints(); f:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", f:GetLeft() + dx * m * Z, f:GetBottom() + dy * m * Z)
+	Drop(f, selected)
+end
+
 local function MakePreviewEl(key)
 	local f = CreateFrame("Frame", nil, P)
 	f:SetSize(20, 20)
-	f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
+	f:SetMovable(true); f:EnableMouse(true)
+	SP.Canvas.Wheel(f, function() Ed.Refresh() end)
 	f.sel = CreateFrame("Frame", nil, f)
 	f.sel:SetPoint("TOPLEFT", -2, 2); f.sel:SetPoint("BOTTOMRIGHT", 2, -2)
 	f.sel:SetBackdrop({ edgeFile = S.flat, edgeSize = 1 }); f.sel:SetBackdropBorderColor(S.gold[1], S.gold[2], S.gold[3], 1); f.sel:Hide()
-	f:SetScript("OnMouseDown", function() Select(key) end)
-	f:SetScript("OnDragStart", function(self)
-		Select(key)
-		local s = self:GetEffectiveScale()
-		local cx, cy = GetCursorPosition()
-		self.ox, self.oy = self:GetLeft() - cx / s, self:GetBottom() - cy / s
-		self.w, self.h = self:GetWidth(), self:GetHeight()
-		self:SetScript("OnUpdate", function(me)
-			local s2 = me:GetEffectiveScale()
-			local x, y = GetCursorPosition()
-			local l, b = x / s2 + me.ox, y / s2 + me.oy
-			local r, gx, gy = Snap(key, { l = l, r = l + me.w, b = b, t = b + me.h })
-			me:ClearAllPoints(); me:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", r.l, r.b)
-			ShowGuides(gx, gy)
-		end)
-	end)
-	f:SetScript("OnDragStop", function(self)
-		self:SetScript("OnUpdate", nil)
-		guideV:Hide(); guideH:Hide()
-		local e = E(key)
-		local er = RectOf(self)
-		local br = RectOf(PB)
-		local ep, bp, x, y = SP.DeriveAnchor(er, br)
-		x, y = floor(x / Z + 0.5), floor(y / Z + 0.5)
-		if math.abs(x) <= 1 then x = 0 end
-		if math.abs(y) <= 1 then y = 0 end
-		e.ep, e.bp, e.x, e.y = ep, bp, x, y
-		Changed()
-	end)
+	orderN = orderN + 1
+	f.key, f.order = key, orderN
+	f:SetScript("OnMouseDown", function(self, btn) if btn == "LeftButton" then PreviewDown(self) end end)
+	f:SetScript("OnMouseUp", PreviewUp)
 	pel[key] = f
 	return f
 end
@@ -310,7 +387,14 @@ local function BuildPreview(page)
 	P.bg = P:CreateTexture(nil, "BACKGROUND"); P.bg:SetAllPoints(); P.bg:SetTexture(0.04, 0.05, 0.06, 0.9)
 	local ring = CreateFrame("Frame", nil, P)
 	ring:SetAllPoints(); ring:SetBackdrop({ edgeFile = S.flat, edgeSize = 1 }); ring:SetBackdropBorderColor(0.4, 0.37, 0.32, 1)
-	UI.Text(P, "Тяните элементы мышью", 10, S.muted, 8, -8)
+	UI.Text(P, "Тяните элементы мышью; уголок бара — размер", 10, S.muted, 8, -8)
+	P.zoomText = UI.Text(P, "", 10, S.muted, PW - 180, -(PH - 16), "RIGHT"); P.zoomText:SetWidth(172)
+	SP.Canvas.Wheel(P, function() Ed.Refresh() end)
+	UI.Text(P, "Сдвиг (Shift ×10):", 9, S.muted, PW - 250, -(PH - 47))
+	for k, a in ipairs({ { "<", -1, 0 }, { "^", 0, 1 }, { "v", 0, -1 }, { ">", 1, 0 } }) do
+		local b = UI.Button(P, a[1], 24, 20); b:SetPoint("TOPLEFT", PW - 150 + (k - 1) * 26, -(PH - 52)); b:SetFrameLevel(P:GetFrameLevel() + 40)
+		b:SetScript("OnClick", function() Nudge(a[2], a[3]) end)
+	end
 	guideV = P:CreateTexture(nil, "OVERLAY"); guideV:SetTexture(S.flat); guideV:SetVertexColor(0.3, 0.9, 1, 0.9); guideV:Hide()
 	guideH = P:CreateTexture(nil, "OVERLAY"); guideH:SetTexture(S.flat); guideH:SetVertexColor(0.3, 0.9, 1, 0.9); guideH:Hide()
 	P.items = {}
@@ -325,12 +409,16 @@ local function BuildPreview(page)
 	PB:SetPoint("CENTER", P, "CENTER", 0, -22)
 	PB:SetStatusBarTexture(S.bar); PB:SetMinMaxValues(0, 100); PB:SetValue(66); PB:SetStatusBarColor(0.8, 0.15, 0.15)
 	PB.bg = PB:CreateTexture(nil, "BACKGROUND"); PB.bg:SetAllPoints(); PB.bg:SetTexture(0, 0, 0, 0.6)
-	PB.bev = UI.Bevel(PB, 14)
+	PB.bev = UI.Bevel(PB, 6)
 	local sel = CreateFrame("Frame", nil, PB)
 	sel:SetPoint("TOPLEFT", -6, 6); sel:SetPoint("BOTTOMRIGHT", 6, -6)
 	sel:SetBackdrop({ edgeFile = S.flat, edgeSize = 1 }); sel:SetBackdropBorderColor(S.gold[1], S.gold[2], S.gold[3], 1)
 	PB.sel = sel; pel.bar = PB
 	PB:EnableMouse(true); PB:SetScript("OnMouseDown", function() Select("bar") end)
+	SP.Canvas.Wheel(PB, function() Ed.Refresh() end)
+	SP.Canvas.AttachGrip(P, PB, function() return Z end,
+		function() return SP.db.bar.width, SP.db.bar.height end,
+		function(w, h) SP.db.bar.width = math.max(40, math.min(400, w)); SP.db.bar.height = math.max(4, math.min(60, h)); Changed() end)
 
 	-- имя
 	local f = MakePreviewEl("name"); f.fs = f:CreateFontString(nil, "OVERLAY"); f.fs:SetPoint("CENTER")
@@ -352,7 +440,7 @@ local function BuildPreview(page)
 	f = MakePreviewEl("cast")
 	f.ic = f:CreateTexture(nil, "ARTWORK"); f.ic:SetTexture("Interface\\Icons\\Spell_Fire_FlameBolt"); f.ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 	f.bar = CreateFrame("StatusBar", nil, f); f.bar:SetStatusBarTexture(S.bar); f.bar:SetMinMaxValues(0, 100); f.bar:SetValue(55)
-	f.bar:SetStatusBarColor(1, 0.8, 0.1); f.bar.bev = UI.Bevel(f.bar, 8)
+	f.bar:SetStatusBarColor(1, 0.8, 0.1); f.bar.bev = UI.Bevel(f.bar, 4)
 	f.bar.bg = f.bar:CreateTexture(nil, "BACKGROUND"); f.bar.bg:SetAllPoints(); f.bar.bg:SetTexture(0, 0, 0, 0.6)
 	f.txt = f.bar.bev.frame:CreateFontString(nil, "OVERLAY"); f.tim = f.bar.bev.frame:CreateFontString(nil, "OVERLAY")
 	-- ресурсы
@@ -369,11 +457,14 @@ local function PPlace(f, e) f:ClearAllPoints(); f:SetPoint(e.ep, PB, e.bp, e.x *
 
 function Ed.Refresh()
 	if not P or not SP.db then return end
+	Z = 2 * SP.Canvas.Zoom()
+	if P.zoomText then P.zoomText:SetText("Колесо мыши: масштаб ×" .. string.format("%.2f", SP.Canvas.Zoom())) end
 	local d = SP.db
 	local C = SP.Clamp
 	local w, h = C(d.bar.width, 40, 300), C(d.bar.height, 4, 40)
 	PB:SetSize(w * Z, h * Z)
-	PB.bev:Set(C(floor(h * 0.6), 5, 10) * Z); PB.bev:Show(d.bar.frame)
+	PB.bev:Set(C(floor(h / 4 + 0.5), 2, 4) * Z); PB.bev:Show(d.bar.frame)
+	local hc = d.bar.colors.hostile; PB:SetStatusBarColor(hc[1], hc[2], hc[3])
 
 	local e = d.el.name; local f = pel.name
 	PFont(f.fs, e.size); f.fs:SetText("Голодный хромой"); f.fs:SetTextColor(1, 1, 1)
@@ -413,7 +504,7 @@ function Ed.Refresh()
 	f.ic:SetSize(ch * Z, ch * Z); f.ic:ClearAllPoints(); f.ic:SetPoint("LEFT", f, "LEFT", 0, 0)
 	if e.icon then f.ic:Show() else f.ic:Hide() end
 	f.bar:ClearAllPoints(); f.bar:SetPoint("TOPLEFT", f, "TOPLEFT", iw + (e.icon and 6 or 0), 0); f.bar:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
-	f.bar.bev:Set(C(floor(ch * 0.5), 4, 8) * Z)
+	f.bar.bev:Set((ch >= 14 and 3 or 2) * Z)
 	local fs = math.max(7, floor((ch - 2) * Z))
 	f.txt:SetFont(S.font, fs, "OUTLINE"); f.tim:SetFont(S.font, fs, "OUTLINE")
 	f.txt:ClearAllPoints(); f.txt:SetPoint("LEFT", f.bar, "LEFT", 6, 0); f.txt:SetText("Огненная стрела")
@@ -435,7 +526,7 @@ function Ed.RefreshDetails()
 	local d = details[selected]
 	if d then for _, fn in ipairs(d.items) do fn() end end
 	if Ed.detailTitle then
-		for _, v in ipairs(ELS) do if v[1] == selected then Ed.detailTitle:SetText("Настройки: " .. v[2]) end end
+		for _, v in ipairs(ELS) do if v[1] == selected then Ed.detailTitle:SetText(v[2]) end end
 	end
 	if Ed.resetBtn then Ed.resetBtn.key = selected end
 end
@@ -449,16 +540,13 @@ local function BuildList(page)
 		local key, label = v[1], v[2]
 		local y = -22 - (i - 1) * 27
 		local r = { key = key }
-		if key ~= "bar" then
-			uid = uid + 1
-			local c = CreateFrame("CheckButton", "SirusBarsListChk" .. uid, L, "UICheckButtonTemplate")
-			c:SetSize(24, 24); c:SetPoint("TOPLEFT", 0, y + 2)
-			c:SetScript("OnClick", function(self)
-				local on = self:GetChecked() and true or false
+		if key ~= "bar" and key ~= "colors" then
+			local c = UI.Check(L, "", 24, function(on)
 				SP.db.el[key].on = on
 				if on then Select(key) end
 				Changed()
 			end)
+			c:SetPoint("TOPLEFT", 0, y)
 			r.check = c
 		end
 		local b = UI.Button(L, label, 190, 22)
@@ -479,7 +567,7 @@ function Ed.Build(page)
 	local host = CreateFrame("Frame", nil, page)
 	host:SetPoint("TOPLEFT", 290, -PH - 12); host:SetSize(350, 260)
 	Ed.detailHost = host
-	Ed.detailTitle = UI.Text(host, "", 12, S.gold, 0, 0)
+	Ed.detailTitle = UI.Text(host, "", 12, S.gold, 0, 0); Ed.detailTitle:SetWidth(200); Ed.detailTitle:SetHeight(14); Ed.detailTitle:SetJustifyH("LEFT")
 	-- содержимое подробных настроек сдвинуто под заголовок
 	local inner = CreateFrame("Frame", nil, host)
 	inner:SetPoint("TOPLEFT", 0, -24); inner:SetSize(350, 236)
@@ -491,6 +579,9 @@ function Ed.Build(page)
 		if key and SP.defaults.el[key] then
 			SP.db.el[key] = SP.DeepCopy(SP.defaults.el[key]); Changed()
 			if details[key] then Ed.RefreshDetails() end
+		elseif key == "colors" then
+			SP.db.bar.colors = SP.DeepCopy(SP.defaults.bar.colors); SP.db.threat.colors = SP.DeepCopy(SP.defaults.threat.colors)
+			SP.db.bar.colorMode, SP.db.bar.tapGrey = SP.defaults.bar.colorMode, SP.defaults.bar.tapGrey; Changed(); Ed.RefreshDetails()
 		elseif key == "bar" then
 			SP.db.bar = SP.DeepCopy(SP.defaults.bar); SP.db.threat = SP.DeepCopy(SP.defaults.threat)
 			SP.db.target = SP.DeepCopy(SP.defaults.target); Changed()
