@@ -98,6 +98,7 @@ local function Build(plate)
 	f.raid:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons"); f.raid:Hide()
 	f.auras = CreateFrame("Frame", nil, f); f.auras:SetSize(1, 1); f.auras.icons = {}; f.auras.list = {}
 	f.elite = f:CreateTexture(nil, "OVERLAY"); f.elite:Hide()
+	f.track = CreateFrame("Frame", nil, f); f.track:SetSize(1, 1); f.track.icons = {}; f.track:Hide()
 
 	local box = CreateFrame("Frame", nil, f)
 	box:SetSize(100, 10); box:Hide()
@@ -138,6 +139,8 @@ local function Layout(f)
 	f.raid:SetSize(Clamp(e.size, 8, 48), Clamp(e.size, 8, 48)); Place(f.raid, f.bar, e)
 	e = el.elite
 	f.elite:SetSize(Clamp(e.size, 8, 48), Clamp(e.size, 8, 48)); Place(f.elite, f.bar, e)
+	Place(f.track, f.bar, el.track)
+	f.tintKey = nil
 	e = el.auras
 	Place(f.auras, f.bar, e)
 	f.auras.size = Clamp(e.size, 10, 40)
@@ -359,6 +362,94 @@ local function UpdateAuras(f)
 	a.shown = n
 end
 
+---------------------------------------------------------------- отслеживаемые эффекты: значки и цвет рамки
+local function NewTrackIcon(f)
+	local b = CreateFrame("Frame", nil, f.track)
+	b.border = b:CreateTexture(nil, "BACKGROUND"); b.border:SetTexture(S.flat)
+	b.border:SetPoint("TOPLEFT", -1, 1); b.border:SetPoint("BOTTOMRIGHT", 1, -1)
+	b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetAllPoints(); b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	b.cd = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate"); b.cd:SetAllPoints(); b.cd.noCooldownCount = true
+	b.count = Fs(b, 9, "RIGHT"); b.count:SetPoint("BOTTOMRIGHT", 1, 0)
+	b.time = Fs(b, 10, "CENTER"); b.time:SetPoint("CENTER", 0, 0)
+	return b
+end
+
+local function SetTint(f, col)
+	local key = col and (col[1] .. "," .. col[2] .. "," .. col[3]) or false
+	if f.tintKey == key then return end
+	f.tintKey = key
+	if col then f.bar.bev:Color(col[1], col[2], col[3], 1); f.bar.bev:Show(true)
+	else f.bar.bev:Color(1, 1, 1, 1); f.bar.bev:Show(SP.db.bar.frame) end
+end
+
+local hitIcon, hitCount, hitDur, hitExp = {}, {}, {}, {}
+local function UpdateTrack(f)
+	local db = SP.db.el.track
+	local t, unit = f.track, f.unit
+	local list = db.list
+	if not db.on or f.nameOnly or not unit or #list == 0 then
+		if t:IsShown() then t:Hide() end
+		SetTint(f, nil)
+		return
+	end
+	local nE = #list
+	for j = 1, nE do hitIcon[j] = nil end
+	for pass = 1, 2 do
+		local filter = (pass == 1) and "HARMFUL" or "HELPFUL"
+		for i = 1, 40 do
+			local name, _, icon, count, _, dur, exp = UnitAura(unit, i, filter)
+			if not name then break end
+			if SP.TrackSeen then SP.TrackSeen(name, icon) end
+			local low = SP.ULower(name)
+			for j = 1, nE do
+				local e = list[j]
+				if not hitIcon[j] and SP.ULower(e.name) == low and (e.kind == "any" or e.kind == nil or (e.kind == "debuff") == (pass == 1)) then
+					hitIcon[j], hitCount[j], hitDur[j], hitExp[j] = icon, count, dur, exp
+				end
+			end
+		end
+	end
+	local sz, gap = Clamp(db.size, 10, 40), Clamp(db.gap, 0, 8)
+	local n, tint = 0, nil
+	for j = 1, nE do
+		if hitIcon[j] then
+			n = n + 1
+			local e = list[j]
+			local b = t.icons[n] or NewTrackIcon(f); t.icons[n] = b
+			b:SetSize(sz, sz); b:ClearAllPoints(); b:SetPoint("LEFT", t, "LEFT", (n - 1) * (sz + gap), 0)
+			b.icon:SetTexture(hitIcon[j])
+			local c = e.color or { 1, 0.85, 0.1 }
+			b.border:SetVertexColor(c[1], c[2], c[3])
+			b.count:SetText((hitCount[j] and hitCount[j] > 1) and hitCount[j] or "")
+			if hitDur[j] and hitDur[j] > 0 and hitExp[j] and hitExp[j] > 0 then
+				if b.exp ~= hitExp[j] then CooldownFrame_SetTimer(b.cd, hitExp[j] - hitDur[j], hitDur[j], 1) end
+				b.exp = hitExp[j]
+			else b.cd:Hide(); b.exp = nil; b.time:SetText("") end
+			b:Show()
+			if db.tint and e.tint and not tint then tint = c end
+		end
+	end
+	for i = n + 1, #t.icons do t.icons[i]:Hide(); t.icons[i].exp = nil end
+	t.shown = n
+	t:SetSize(math.max(1, n * (sz + gap) - gap), sz)
+	if n > 0 then t:Show() else t:Hide() end
+	SetTint(f, tint)
+end
+
+local function TrackTimes(f)
+	local t = f.track
+	if not t:IsShown() then return end
+	local on, now = SP.db.el.track.timers, GetTime()
+	for i = 1, (t.shown or 0) do
+		local b = t.icons[i]
+		if b.exp and on then
+			local r = b.exp - now
+			if r < 0 then r = 0 end
+			b.time:SetText(r >= 60 and (floor(r / 60) .. "m") or (r >= 10 and floor(r)) or format("%.1f", r))
+		else b.time:SetText("") end
+	end
+end
+
 local function AuraTimes(f)
 	local a = f.auras
 	local on = SP.db.el.auras.timers
@@ -445,7 +536,7 @@ local function FullUpdate(f)
 	if not f.nameOnly then
 		UpdateHealth(f); UpdateColor(f); UpdateTarget(f)
 	end
-	UpdateAuras(f)
+	UpdateAuras(f); UpdateTrack(f)
 	PollCast(f)
 end
 
@@ -501,7 +592,7 @@ ev:SetScript("OnEvent", function(_, e, unit)
 	elseif unit then
 		local f = byUnit[unit]
 		if f then
-			if e == "UNIT_AURA" then UpdateAuras(f)
+			if e == "UNIT_AURA" then UpdateAuras(f); UpdateTrack(f)
 			elseif e == "UNIT_FACTION" or e == "UNIT_NAME_UPDATE" then FullUpdate(f)
 			else PollCast(f) end
 		end
@@ -518,8 +609,8 @@ ev:SetScript("OnUpdate", function(_, el)
 		if f:IsShown() then
 			if not f.nameOnly then UpdateHealth(f); UpdateColor(f); UpdateTarget(f) end
 			PollCast(f)
-			AuraTimes(f)
-			if tick % 3 == 0 then UpdateAuras(f) end
+			AuraTimes(f); TrackTimes(f)
+			if tick % 3 == 0 then UpdateAuras(f); UpdateTrack(f) end
 		end
 	end
 end)

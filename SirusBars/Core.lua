@@ -23,6 +23,7 @@ SP.defaults = {
 			mine = true, all = false, purge = true, timers = true },
 		cast   = { on = true,  ep = "TOPLEFT", bp = "BOTTOMLEFT", x = 0, y = -5, w = 0, h = 10, icon = true, timer = true,
 			keyList = "", keySound = false },
+		track  = { on = false, ep = "BOTTOM", bp = "TOP", x = 0, y = 38, size = 22, gap = 2, timers = true, tint = true, list = {} },
 		elite  = { on = true,  ep = "LEFT", bp = "RIGHT", x = 4, y = 0, size = 16 },
 		res    = { on = true,  ep = "BOTTOM", bp = "TOP", x = 0, y = 20, size = 10, gap = 2, combo = true, runes = true,
 			mode = "target", locked = true, csnd = { count = 5, snd = "none" }, scr = { point = "CENTER", rel = "CENTER", x = 0, y = -150 } },
@@ -77,7 +78,7 @@ SP.globalDefaults = {
 	minimap = { angle = 215, hide = false },
 	editor = { grid = false, snapGrid = true, align = true, gridSize = 5, zoom = 1 },
 	seen = { casts = {}, buffs = {}, n = { casts = 0, buffs = 0 } },
-	cdSeen = {}, sounds = {},
+	cdSeen = {}, sounds = {}, trackSeen = {},
 }
 
 ---------------------------------------------------------------- утилиты

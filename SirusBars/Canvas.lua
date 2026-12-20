@@ -11,11 +11,12 @@ Canvas.RectOf = RectOf
 -- w, h: размер холста; opts.hint: подсказка; opts.onChanged(): вызывается после любого изменения (перетаскивание, переключатели)
 -- масштаб превью колёсиком мыши (общий для всех редакторов); onChange() — перерисовать
 function Canvas.Zoom(key) return (SP.global and SP.global.editor[key or "zoom"]) or 1 end
-function Canvas.Wheel(frame, onChange, key)
+function Canvas.Wheel(frame, onChange, key, maxv)
 	frame:EnableMouseWheel(true)
 	frame:SetScript("OnMouseWheel", function(_, delta)
 		local z = Canvas.Zoom(key) * (delta > 0 and 1.15 or 1 / 1.15)
-		SP.global.editor[key or "zoom"] = math.max(0.15, math.min(3, floor(z * 100 + 0.5) / 100))
+		local mx = type(maxv) == "function" and maxv() or maxv or 2
+		SP.global.editor[key or "zoom"] = math.max(0.4, math.min(mx, floor(z * 100 + 0.5) / 100))
 		if onChange then onChange() end
 	end)
 end
@@ -59,7 +60,7 @@ function Canvas.New(page, w, h, opts)
 	local hint = UI.Text(P, opts.hint or "Тяните элементы мышью", 10, S.muted, 8, -8); hint:SetWidth(math.max(120, w - 440)); hint:SetHeight(24); hint:SetJustifyH("LEFT"); hint:SetJustifyV("TOP")
 	c.note = UI.Text(P, "", 10, S.muted, 8, -(h - 30))
 	c.zoomText = UI.Text(P, "", 10, S.muted, w - 180, -(h - 16), "RIGHT"); c.zoomText:SetWidth(172)
-	Canvas.Wheel(P, function() if opts.onZoom then opts.onZoom() end end, opts.zoomKey)
+	Canvas.Wheel(P, function() if opts.onZoom then opts.onZoom() end end, opts.zoomKey, opts.maxZoom)
 	c.note:SetWidth(w - 16)
 
 	c.guideV = P:CreateTexture(nil, "OVERLAY"); c.guideV:SetTexture(S.flat); c.guideV:SetVertexColor(0.3, 0.9, 1, 0.9); c.guideV:Hide()
@@ -260,7 +261,7 @@ function Canvas.New(page, w, h, opts)
 		local f = CreateFrame("Frame", nil, P)
 		f:SetSize(20, 20); f:SetFrameLevel(P:GetFrameLevel() + 30)
 		f:SetMovable(true); f:EnableMouse(true)
-		Canvas.Wheel(f, function() if opts.onZoom then opts.onZoom() end end, opts.zoomKey)
+		Canvas.Wheel(f, function() if opts.onZoom then opts.onZoom() end end, opts.zoomKey, opts.maxZoom)
 		f.sel = CreateFrame("Frame", nil, f)
 		f.sel:SetPoint("TOPLEFT", -2, 2); f.sel:SetPoint("BOTTOMRIGHT", 2, -2)
 		f.sel:SetBackdrop({ edgeFile = S.flat, edgeSize = 1 }); f.sel:SetBackdropBorderColor(S.gold[1], S.gold[2], S.gold[3], 1); f.sel:Hide()

@@ -5,7 +5,7 @@
 ## Notes-ruRU: Плашки целей с интерактивным редактором, ресурсы, счётчик мобов, панели кулдаунов. Для Sirus.
 ## Author: MomoTi
 ## X-Sirus-Update: https://github.com/Vimotie/SirusBars/tree/main/SirusBars
-## Version: 0.4.1
+## Version: 0.4.2
 ## SavedVariables: SirusBarsDB, SirusPlaterDB
 
 Style.lua
@@ -19,6 +19,7 @@ Group.lua
 Diag.lua
 Frames.lua
 Watch.lua
+Track.lua
 Units.lua
 Editor.lua
 EditorCD.lua

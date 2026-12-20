@@ -44,6 +44,7 @@ local function Popup(name, title, w, h)
 	return f
 end
 
+W.Popup = Popup
 local soundWin, soundPick, soundCur
 local MAXCUSTOM = 6
 local function RefreshSounds()

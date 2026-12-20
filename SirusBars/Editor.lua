@@ -16,9 +16,16 @@ local ELS = {
 	{ "raid",  "Рейд-метка" },
 	{ "elite", "Элитность моба" },
 	{ "auras", "Эффекты на цели" },
+	{ "track", "Отслеживаемые эффекты" },
 	{ "cast",  "Каст-бар" },
 	{ "res",   "Ресурсы (комбо, руны)" },
 }
+local function MaxZoom()
+	local d = SP.db
+	local w, h = SP.Clamp(d.bar.width, 40, 300), SP.Clamp(d.bar.height, 4, 40)
+	-- по бокам бара ~50 px (элитность, метка), сверху и снизу ~70 px (имя, ресурсы, эффекты, каст)
+	return math.max(0.5, math.min(2.2, (PW - 20) / (2 * (w + 50)), (PH - 20) / (2 * (h + 70))))
+end
 local P, PB, pel, rows, details = nil, nil, {}, {}, {}
 local selected = "bar"
 local uid = 0
@@ -155,6 +162,15 @@ DET.auras = function(p)
 	Check(p, "Все дебаффы", function() return E("auras").all end, function(v) E("auras").all = v end, 0, -100, 165)
 	Check(p, "Баффы врага (снять)", function() return E("auras").purge end, function(v) E("auras").purge = v end, 175, -76, 165)
 	Check(p, "Таймеры", function() return E("auras").timers end, function(v) E("auras").timers = v end, 175, -100, 165)
+end
+DET.track = function(p)
+	Slider(p, "Размер иконки", 12, 40, 1, function() return E("track").size end, function(v) E("track").size = v end, 0, 0)
+	Slider(p, "Промежуток", 0, 8, 1, function() return E("track").gap end, function(v) E("track").gap = v end, 175, 0)
+	Check(p, "Таймеры", function() return E("track").timers end, function(v) E("track").timers = v end, 0, -52, 165)
+	Check(p, "Красить рамку бара", function() return E("track").tint end, function(v) E("track").tint = v end, 0, -76, 340)
+	local b = UI.Button(p, "Список эффектов и цвета…", 220, 24); b:SetPoint("TOPLEFT", 0, -108)
+	b:SetScript("OnClick", function() SP.Track.OpenList() end)
+	UI.Text(p, "Иконка появляется, когда на цели висит эффект из списка, от кого бы он ни был (ваши эффекты показывает блок «Эффекты на цели»). Рамку красит цвет первого найденного эффекта, у которого включено «Рамка».", 10, S.muted, 0, -140):SetWidth(340)
 end
 DET.cast = function(p)
 	Slider(p, "Высота", 6, 24, 1, function() return E("cast").h end, function(v) E("cast").h = v end, 0, 0)
@@ -369,7 +385,7 @@ local function MakePreviewEl(key)
 	local f = CreateFrame("Frame", nil, P)
 	f:SetSize(20, 20)
 	f:SetMovable(true); f:EnableMouse(true)
-	SP.Canvas.Wheel(f, function() Ed.Refresh() end)
+	SP.Canvas.Wheel(f, function() Ed.Refresh() end, nil, MaxZoom)
 	f.sel = CreateFrame("Frame", nil, f)
 	f.sel:SetPoint("TOPLEFT", -2, 2); f.sel:SetPoint("BOTTOMRIGHT", 2, -2)
 	f.sel:SetBackdrop({ edgeFile = S.flat, edgeSize = 1 }); f.sel:SetBackdropBorderColor(S.gold[1], S.gold[2], S.gold[3], 1); f.sel:Hide()
@@ -389,7 +405,7 @@ local function BuildPreview(page)
 	ring:SetAllPoints(); ring:SetBackdrop({ edgeFile = S.flat, edgeSize = 1 }); ring:SetBackdropBorderColor(0.4, 0.37, 0.32, 1)
 	UI.Text(P, "Тяните элементы мышью; уголок бара — размер", 10, S.muted, 8, -8)
 	P.zoomText = UI.Text(P, "", 10, S.muted, PW - 180, -(PH - 16), "RIGHT"); P.zoomText:SetWidth(172)
-	SP.Canvas.Wheel(P, function() Ed.Refresh() end)
+	SP.Canvas.Wheel(P, function() Ed.Refresh() end, nil, MaxZoom)
 	UI.Text(P, "Сдвиг (Shift ×10):", 9, S.muted, PW - 250, -(PH - 47))
 	for k, a in ipairs({ { "<", -1, 0 }, { "^", 0, 1 }, { "v", 0, -1 }, { ">", 1, 0 } }) do
 		local b = UI.Button(P, a[1], 24, 20); b:SetPoint("TOPLEFT", PW - 150 + (k - 1) * 26, -(PH - 52)); b:SetFrameLevel(P:GetFrameLevel() + 40)
@@ -436,6 +452,11 @@ local function BuildPreview(page)
 	for i = 1, 4 do
 		local t = f:CreateTexture(nil, "ARTWORK"); t:SetTexture(ICONS[i]); t:SetTexCoord(0.08, 0.92, 0.08, 0.92); f.icons[i] = t
 	end
+	-- отслеживаемые эффекты
+	f = MakePreviewEl("track"); f.icons = {}
+	for i = 1, 3 do
+		local t = f:CreateTexture(nil, "ARTWORK"); t:SetTexCoord(0.08, 0.92, 0.08, 0.92); f.icons[i] = t
+	end
 	-- каст-бар
 	f = MakePreviewEl("cast")
 	f.ic = f:CreateTexture(nil, "ARTWORK"); f.ic:SetTexture("Interface\\Icons\\Spell_Fire_FlameBolt"); f.ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
@@ -457,6 +478,8 @@ local function PPlace(f, e) f:ClearAllPoints(); f:SetPoint(e.ep, PB, e.bp, e.x *
 
 function Ed.Refresh()
 	if not P or not SP.db then return end
+	local zm = MaxZoom()
+	if SP.Canvas.Zoom() > zm then SP.global.editor.zoom = zm end
 	Z = 2 * SP.Canvas.Zoom()
 	if P.zoomText then P.zoomText:SetText("Колесо мыши: масштаб ×" .. string.format("%.2f", SP.Canvas.Zoom())) end
 	local d = SP.db
@@ -496,6 +519,20 @@ function Ed.Refresh()
 	end
 	f:SetSize(math.max(4, n * (sz + gap) - gap), sz); PPlace(f, e)
 	if e.on then f:Show() else f:Hide() end
+
+	e = d.el.track; f = pel.track
+	do
+		local sz, gap = e.size * Z, e.gap * Z
+		for i = 1, 3 do
+			local t, it = f.icons[i], e.list[i]
+			t:SetTexture((it and it.icon) or ICONS[i]); t:SetSize(sz, sz); t:ClearAllPoints(); t:SetPoint("LEFT", f, "LEFT", (i - 1) * (sz + gap), 0)
+		end
+		f:SetSize(3 * sz + 2 * gap, sz); PPlace(f, e)
+		if e.on then f:Show() else f:Hide() end
+		local tc
+		if e.on and e.tint then for _, it in ipairs(e.list) do if it.tint and it.color then tc = it.color; break end end end
+		if tc then PB.bev:Color(tc[1], tc[2], tc[3], 1); PB.bev:Show(true) else PB.bev:Color(1, 1, 1, 1) end
+	end
 
 	e = d.el.cast; f = pel.cast
 	local cw, ch = (e.w and e.w > 0) and e.w or w, C(e.h, 4, 30)
@@ -538,7 +575,7 @@ local function BuildList(page)
 	UI.Text(L, "Элементы плашки", 12, S.gold, 0, 0)
 	for i, v in ipairs(ELS) do
 		local key, label = v[1], v[2]
-		local y = -22 - (i - 1) * 27
+		local y = -22 - (i - 1) * 25
 		local r = { key = key }
 		if key ~= "bar" and key ~= "colors" then
 			local c = UI.Check(L, "", 24, function(on)
