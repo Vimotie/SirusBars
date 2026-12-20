@@ -349,7 +349,8 @@ local function Migrate(db)
 		if db.cd.y == -200 then db.cd.y = -260 end
 	end
 	if m < 14 then db.mods.plates, db.cd.enabled, db.grp.enabled = true, false, false end -- сборка: включены только плашки
-	db.mig = 14
+	if m < 15 then db.unit.player.on, db.unit.cast.on = false, false end -- плашки ХП/маны и каста игрока по умолчанию выключены
+	db.mig = 15
 end
 
 function SP:ApplyAll()
